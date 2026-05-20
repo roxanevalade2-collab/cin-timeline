@@ -1,0 +1,539 @@
+/* =====================================================
+     🎨 PALETTE DE COULEURS — modifiez ici facilement Section1
+     ===================================================== */
+  :root {
+  
+    --card-bg:    #0c0c0e;   /* Le fond derrière chaque carte de film */
+    --accent:     #ca7d42;   /* Orange → couleur du gros chiffre d'année */
+    --accent2:    #00cfff;   /* Cyan → utilisé dans la barre de progression */
+    --stars:      #ca7d42;   /* Jaune → les étoiles et la note */
+    --text:       #f2f2f2;   /* Texte principal  */
+    --muted:      #95531d;   /* Texte discret */
+    --border:     rgba(255,255,255,0.07); /* Bordure très subtile, presque invisible */
+    --modal-bg:   #012a28;   /* Fond du modal — légèrement plus clair que --bg */
+  }
+
+  /* Réinitialisation universelle : supprime tous les marges/paddings par défaut
+     et inclut la bordure dans le calcul de la taille de chaque élément */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* ── CORPS DE LA PAGE ─────────────────────────────── */
+  body {
+   background: linear-gradient(to right,
+  #02403e 60%, #02403e 51%,
+  #0f5c59 100%, #0f5c59 100%,
+  #23706c 100%, #23706c 100%
+);
+    font-family: 'DM Sans', sans-serif; /* Police principale partout sur la page */
+    height: 100vh;             /* La page prend exactement toute la hauteur de l'écran */
+    overflow: hidden;          /* Empêche tout scroll : les cartes sont la seule navigation */
+    display: flex;             /* Active flexbox pour centrer le contenu */
+    align-items: center;       /* Centre verticalement (axe ↕) */
+    justify-content: center;   /* Centre horizontalement (axe ↔) */
+    
+}
+
+
+  /* ── HALO DE LUMIÈRE EN ARRIÈRE-PLAN ─────────────── */
+  /* Ce div vide sert uniquement d'effet visuel — sa couleur change via JS
+     selon le film sélectionné, créant une ambiance colorée derrière les cartes */
+  #glow {
+    position: fixed;           /* Collé sur tout l'écran, indépendant du scroll */
+    inset: 0;                  /* Raccourci pour top:0; right:0; bottom:0; left:0 */
+    z-index: 0;                /* Derrière tout le reste (les cartes sont z-index: 10) */
+    pointer-events: none;      /* Le halo ne capte pas les clics — il est "transparent" aux interactions */
+    transition: background 1.2s ease; /* Le changement de couleur se fait doucement en 1.2 seconde */
+  }
+
+  /* ── FLASH DE TRANSITION ENTRE LES ANNÉES ─────────── */
+  /* Écran noir qui clignote brièvement quand on change d'année,
+     pour masquer le rechargement des cartes */
+  #flash {
+    position: fixed;
+    inset: 0;
+    z-index: 90;               /* Devant les cartes (z:10) mais derrière le modal (z:200) */
+    background: var(--bg);     /* Même couleur que le fond : le flash est invisible par défaut */
+    opacity: 0;                /* Transparent au repos */
+    pointer-events: none;      /* N'intercepte pas les clics quand invisible */
+    transition: opacity 0.22s ease; /* Le flash apparaît et disparaît en 0.22s */
+  }
+  #flash.on {
+    opacity: 1;                /* Quand JS ajoute la classe .on, l'écran devient noir */
+    pointer-events: all;       /* Et bloque les clics pendant la transition */
+  }
+
+  /* ── GROS CHIFFRE DE L'ANNÉE (en haut à gauche) ──── Section 3 */
+  #year-block {
+    position: fixed;           /* Reste en place même si le contenu bouge */
+    top: 2.2rem;               /* Distance depuis le haut de l'écran */
+    left: 2.8rem;              /* Distance depuis la gauche de l'écran */
+  }
+
+  #year-num {
+    font-family: 'Bebas Neue', sans-serif; /* Police condensée, idéale pour les grands chiffres */
+    font-size: clamp(4.5rem, 10vw, 8rem);  /* Taille flexible : min 4.5rem, idéal 10% de la largeur, max 8rem */
+    color: transparent;        /* Le chiffre est creux (pas de remplissage) */
+    -webkit-text-stroke: 1.5px var(--accent); /* Seul le contour est dessiné, en orange */
+  }
+
+  /* État de sortie du chiffre (quand on change d'année, JS ajoute .out) */
+  #year-num.out {
+    opacity: 0;                /* Le chiffre s'efface */
+    transform: translateY(-16px); /* Et monte légèrement vers le haut en disparaissant */
+    /* La transition est définie sur #year-num lui-même via JS */
+  }
+
+  /* ── TITRE DU SITE (en haut à gauche, sous l'année) ── */
+  #site-title .name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.5rem;
+    letter-spacing: 0.12em;    /* Espacement entre les lettres pour l'effet cinéma */
+    background: linear-gradient(120deg, var(--accent), var(--accent2)); /* Dégradé orange→cyan */
+    background-clip: text;
+    -webkit-background-clip: text;     /* Le dégradé ne s'applique qu'au texte */
+    -webkit-text-fill-color: transparent; /* Rend le fond du texte transparent pour voir le dégradé */
+    position: fixed;
+    top: 2.2rem; 
+    right: 2.8rem;
+  }
+  #site-title .sub {
+    font-size: 9px;
+    letter-spacing: 0.2em;     /* Très espacé pour un look discret et élégant */
+    text-transform: uppercase; /* Tout en majuscules */
+    color: var(--muted);       /* Gris-violet discret */
+    position: fixed;
+    top: 4.2rem; 
+    right: 2.8rem;
+  }
+
+  /* ── CONTENEUR DES 4 CARTES ─────────────────────── Section 4 */
+  #cards {
+    position: relative;
+    z-index: 10;               /* Au-dessus du halo (#glow) et du flash (#flash, sauf quand .on) */
+    display: flex;             /* Les cartes s'affichent côte à côte */
+    gap: 16px;                 /* 16px d'espace entre chaque carte */
+    align-items: flex-end;     /* Aligne par le bas → les hauteurs différentes créent l'effet de podium */
+    padding: 0 1rem;           /* Petit espace sur les côtés gauche et droit */
+  }
+
+  /* ── UNE CARTE (styles communs aux 4) ───────────── */
+  .card {
+    width: 152px;              /* Largeur fixe pour toutes les cartes */
+    border-radius: 14px;       /* Coins arrondis */
+    overflow: visible;         /* Le label au survol peut dépasser la carte */
+    cursor: pointer;           /* Le curseur devient une main au survol */
+    position: relative;        /* Nécessaire pour positionner les enfants en absolu */
+    opacity: 0;                /* Invisible au chargement (l'animation JS les fera apparaître) */
+    transform: translateY(28px); /* Décalée vers le bas au départ (animation d'entrée) */
+    background: none;          /* Pas de fond sur le bouton lui-même (géré par .card-inner) */
+    border: none;              /* Supprime la bordure native des boutons HTML */
+    padding: 0;
+    text-align: left;
+    font-family: inherit;      /* Hérite de la police de body */
+    color: inherit;            /* Hérite de la couleur du texte */
+    appearance: none;          /* Supprime le style natif du navigateur */
+    -webkit-appearance: none;  /* Supprime le style natif du navigateur sur iOS/Safari */
+    transition: transform 0.38s cubic-bezier(0.16,1,0.3,1), opacity 0.38s ease;
+    /* cubic-bezier(0.16,1,0.3,1) = animation élastique qui dépasse légèrement puis se stabilise */
+  }
+
+  /* Hauteurs différentes pour chaque carte — effet de podium ou de rangée de livres */
+  .card:nth-child(1) { height: 252px; } /* 1ère carte : hauteur intermédiaire */
+  .card:nth-child(2) { height: 296px; } /* 2ème carte : la plus haute — mise en avant */
+  .card:nth-child(3) { height: 272px; } /* 3ème carte : hauteur moyenne */
+  .card:nth-child(4) { height: 252px; } /* 4ème carte : même que la 1ère, symétrie */
+
+  /* État visible : JS ajoute .visible pour déclencher l'animation d'entrée */
+  .card.visible {
+    opacity: 1;                /* La carte devient visible */
+    transform: translateY(0);  /* Remonte à sa position normale */
+  }
+
+  /* Effet au survol de la souris */
+  .card:hover {
+    transform: translateY(-10px) scale(1.04); /* Monte de 10px et grossit légèrement */
+  }
+
+  /* Contour visible quand on navigue au clavier (accessibilité) */
+  .card:focus-visible {
+    outline: 2px solid var(--accent); /* Contour orange */
+    outline-offset: 4px;             /* Espace entre la carte et le contour */
+    border-radius: 14px;
+  }
+
+  /* ── INTÉRIEUR DE LA CARTE (fond + coins + bordure) ── */
+  .card-inner {
+    position: absolute;        /* Se superpose exactement sur la zone de la carte */
+    inset: 0;                  /* Remplit toute la carte (top:0; right:0; bottom:0; left:0) */
+    border-radius: 14px;
+    overflow: hidden;          /* L'image ne dépasse pas les coins arrondis */
+    background: var(--card-bg); /* Fond sombre si l'image ne charge pas */
+    border: 1px solid var(--border); /* Bordure très subtile */
+    transition: border-color 0.3s ease, box-shadow 0.3s ease; /* Transition douce au survol */
+  }
+  /* Au survol : la bordure devient plus visible et une ombre apparaît */
+  .card:hover .card-inner {
+    box-shadow: 0 20px 60px #0c0c0e; /* Ombre profonde sous la carte */
+  }
+
+  /* ── LABEL "VOIR LE FILM" AU SURVOL ─────────────── */
+  .card-hover-label {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%) scale(0.85); /* Centré, légèrement réduit par défaut */
+    z-index: 10;
+    white-space: nowrap;       /* Le texte ne se coupe pas à la ligne */
+    background: #0c0c0e; /* Fond semi-transparent */
+    backdrop-filter: blur(8px); /* Flou gaussien derrière le label */
+    color: #f2f2f2;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 7px 12px;
+    border-radius: 20px;       /* Pilule arrondie */
+    opacity: 0;                /* Invisible par défaut */
+    pointer-events: none;      /* Ne capte pas les clics */
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  /* Au survol de la carte parente : le label devient visible et reprend sa taille normale */
+  .card:hover .card-hover-label {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  /* ── IMAGE DE LA CARTE ────────────────────────────── */
+  .card-img {
+    position: absolute;
+    inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;         /* L'image couvre toute la carte sans se déformer (recadrée si besoin) */
+  }
+
+  /* ── DÉGRADÉ SOMBRE EN BAS DE LA CARTE ─────────── */
+  /* Pseudo-élément ::after sur .card-inner : crée un fondu noir du bas vers le haut
+     pour que le titre et les étoiles soient lisibles sur l'image */
+  .card-inner::after {
+    content: '';               /* Obligatoire pour afficher un pseudo-élément */
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to top,
+      #0c0c0e 0%,   /* Presque opaque tout en bas */
+      #0c0c0e 45%,   /* Semi-transparent au milieu */
+      transparent 100%         /* Invisible en haut */
+    );
+    z-index: 2;                /* Au-dessus de l'image (z:0 implicite) mais sous les infos (z:3) */
+  }
+
+  /* ── ZONE DE TEXTE EN BAS DE LA CARTE ─────────── */
+  .card-info {
+    position: absolute;
+    bottom: 0; left: 0; right: 0; /* Collé au bas de la carte */
+    padding: 11px 11px 13px;
+    z-index: 3;                /* Au-dessus du dégradé (z:2) */
+  }
+  .card-title {
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.3;          /* Interligne serré pour les titres courts */
+    margin-bottom: 7px;
+    color: #f2f2f2;
+  }
+
+  /* ── LIGNE DE NOTATION (étoiles + chiffre) ─────── */
+  .card-rating {
+    display: flex;
+    align-items: center;
+    gap: 5px;                  /* Espace entre les étoiles et le chiffre */
+  }
+  .stars {
+    display: flex;
+    gap: 2px;                  /* Espace entre chaque étoile */
+  }
+  /* Chaque étoile est en fait un petit cercle (pas une vraie étoile ★) */
+  .star {
+    width: 7px; height: 7px;
+    border-radius: 50%;        /* Cercle parfait */
+  }
+  .star.on  { background: var(--stars); }             /* Cercle jaune = étoile allumée */
+  .star.off { background: #f2f2f267 }   /* Cercle gris = étoile éteinte */
+  .rnum {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--stars);       /* La note (ex: "8.4") en jaune */
+  }
+
+  /* ── BADGE GENRE EN HAUT DE LA CARTE ─────────── */
+  .badge {
+    position: absolute;
+    top: 9px; left: 9px;       /* Coin supérieur gauche de la carte */
+    z-index: 4;                /* Au-dessus de tout dans la carte */
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    padding: 2px 7px;
+    border-radius: 20px;       /* Pilule */
+    background: #0c0c0e3a; /* Fond semi-transparent */
+    backdrop-filter: blur(4px);
+    color: #f2f2f267; /* Texte discret */
+  }
+
+  
+ /* ── TEXTE "SCROLL" QUI CLIGNOTE (en bas à droite) ── */
+  #hint {
+    position: fixed;
+    bottom: 2rem; right: 2.8rem;
+    z-index: 20;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    animation: blink 3s ease-in-out infinite; /* Clignote en boucle toutes les 3s */
+  }
+  /* Animation de clignotement : passe de quasi-invisible à visible */
+  @keyframes blink {
+    0%,100% { opacity: 0.3 } /* Très discret au début et à la fin du cycle */
+    50%      { opacity: 0.85 } /* Plus visible au milieu */
+  }
+
+  /* ── POINTS DE NAVIGATION (à droite, milieu) ─────── */
+  #dots {
+    position: fixed;
+    top: 50%; right: 1.6rem;
+    transform: translateY(-50%); /* Centré verticalement par rapport à sa propre hauteur */
+    z-index: 20;
+    display: flex;
+    flex-direction: column;    /* Empilés verticalement */
+    gap: 9px;
+  }
+  /* Un point de navigation */
+  .dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;        /* Cercle parfait */
+    background: var(--muted);  /* Gris par défaut */
+    cursor: pointer;
+    transition: all 0.3s ease; /* Animation douce quand on change d'état */
+  }
+  /* Le point de l'année actuellement affichée */
+  .dot.active {
+    background: var(--accent); /* Devient orange */
+    transform: scale(1.8);     /* Grossit pour indiquer la sélection */
+  }
+
+  /* ══════════════════════════════════════════════════
+     ── MODAL (fenêtre détail du film) ───────────────
+     ══════════════════════════════════════════════════ */
+
+  /* ── FOND FLOUTÉ DERRIÈRE LE MODAL ───────────────── */
+  #modal-overlay {
+    position: fixed; inset: 0;
+    z-index: 200;              /* Tout devant : couvre les cartes (10), dots (20), flash (90) */
+    background: #0c0c0e; /* Fond semi-transparent très sombre */
+    backdrop-filter: blur(14px) saturate(0.8); /* Flou fort + légère désaturation du fond */
+    display: flex;
+    align-items: center;
+    justify-content: center;   /* Centre le modal dans l'overlay */
+    opacity: 0;                /* Invisible par défaut */
+    pointer-events: none;      /* N'intercepte pas les clics quand fermé */
+    transition: opacity 0.3s ease;
+  }
+  /* Quand JS ajoute .open, l'overlay devient visible et cliquable */
+  #modal-overlay.open {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  /* ── BOÎTE DU MODAL ────────────────────────────── */
+  #modal {
+    position: relative;
+    width: min(520px, 92vw);   /* Max 520px, mais jamais plus de 92% de la largeur d'écran */
+    max-height: 90vh;          /* Ne dépasse jamais 90% de la hauteur d'écran */
+    border-radius: 22px;
+    overflow-y: auto;          /* Scroll interne si le contenu est trop long */
+    background: var(--modal-bg);
+    box-shadow: 0 40px 100px #0c0c0e; /* Ombre très profonde et diffuse */
+    transform: scale(0.93) translateY(20px); /* Légèrement réduit et décalé vers le bas au départ */
+    opacity: 0;
+    transition: transform 0.38s cubic-bezier(0.16,1,0.3,1), opacity 0.3s ease;
+    scrollbar-width: none;     /* Cache la scrollbar sur Firefox */
+  }
+  /* Cache la scrollbar sur Chrome/Safari */
+  #modal::-webkit-scrollbar { display: none; }
+
+  /* Quand l'overlay a .open, le modal reprend sa taille et position normales */
+  #modal-overlay.open #modal {
+    transform: scale(1) translateY(0); /* Retour à taille normale, en place */
+    opacity: 1;
+  }
+
+  /* ── BARRE COLORÉE EN HAUT DU MODAL ─────────────── */
+  /* Sa couleur change selon le genre du film (définie via JS) */
+  #modal-accent-bar {
+    position: sticky;          /* Reste visible même quand on scrolle dans le modal */
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    z-index: 5;
+  }
+
+  /* ── BOUTON FERMER (×) ────────────────────────── */
+  #modal-close {
+    position: sticky;          /* Reste visible lors du scroll interne */
+    top: 14px;
+    float: right;              /* Se place à droite dans le flux */
+    margin-right: 14px;
+    width: 32px; height: 32px;
+    border-radius: 50%;        /* Cercle parfait */
+    z-index: 10;
+    background: #0c0c0e;
+    backdrop-filter: blur(6px);
+    color: #f2f2f2;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    line-height: 1;
+    transition: background 0.2s, color 0.2s;
+  }
+  /* Au survol : le bouton devient légèrement vert  */
+  #modal-close:hover {
+    background: #02403e;
+    color: #fff;
+  }
+
+  /* ── BANNIÈRE IMAGE EN HAUT DU MODAL ─────────── */
+  #modal-banner {
+    position: relative;
+    height: 230px;             /* Hauteur fixe de la zone image */
+    overflow: hidden;          /* L'image ne dépasse pas */
+  }
+  #modal-poster {
+    width: 100%; height: 100%;
+    object-fit: cover;         /* Recadre l'image pour remplir sans déformer */
+    display: block;
+  }
+  /* Dégradé du bas qui fait fondre l'image dans le fond du modal */
+  #modal-banner::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(
+      to bottom,
+      transparent 35%,         /* L'image reste visible dans le tiers supérieur */
+      var(--modal-bg) 100%     /* Fonde complètement vers le fond du modal en bas */
+    );
+  }
+
+  /* ── CORPS DU MODAL (texte sous l'image) ──────── */
+  #modal-body {
+    padding: 0 24px 30px;      /* Padding latéral et en bas, pas en haut (l'image y est) */
+  }
+
+  /* ── BADGE GENRE DU MODAL ──────────────────────── */
+  #modal-genre {
+    display: inline-block;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border-radius: 20px;       /* Pilule */
+    font-weight: 500;
+    margin-bottom: 10px;
+    /* Sa couleur de fond et de texte est définie dynamiquement via JS */
+  }
+
+  /* ── TITRE DU FILM DANS LE MODAL ───────────────── */
+  #modal-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.3rem;
+    line-height: 1.05;         /* Interligne très serré pour les grands titres */
+    color: #f2f2f2;
+    letter-spacing: 0.04em;
+    margin-bottom: 8px;
+  }
+
+  /* ── MÉTA-DONNÉES (année, durée, note) ─────────── */
+  #modal-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+    font-size: 12px;
+    color: var(--muted);
+    flex-wrap: wrap;           /* Passe à la ligne si l'écran est trop étroit */
+  }
+  /* Petit point séparateur entre les méta-données */
+  #modal-meta .sep {
+    width: 3px; height: 3px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  /* La note numérique dans les méta-données */
+  #modal-note-val {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--stars);       /* En jaune, comme les étoiles */
+  }
+
+  /* ── GRILLE DE STATISTIQUES (3 colonnes) ──────── */
+  #modal-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr); /* 3 colonnes égales */
+    gap: 1px;                  /* Séparation d'1px entre les cellules (crée les lignes de grille) */
+    background: rgba(255,255,255,0.05); /* Cette couleur sera visible dans les gaps = "lignes" */
+    border-radius: 12px;
+    overflow: hidden;          /* Les coins arrondis s'appliquent aux cellules aussi */
+    margin-bottom: 20px;
+  }
+  /* Une cellule de statistique */
+  .stat {
+    background: rgba(255,255,255,0.03); /* Fond légèrement différent du gap → contraste subtil */
+    padding: 12px 14px;
+  }
+  .stat-label {
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;        /* Espace entre le label et la valeur */
+  }
+  .stat-val {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  /* ── SYNOPSIS ───────────────────────────────────── */
+  #modal-synopsis {
+    font-size: 13px;
+    line-height: 1.8;          /* Interligne généreux pour faciliter la lecture */
+    color: rgba(240,238,234,0.62); /* Texte blanc cassé à 62% d'opacité = look discret */
+    margin-bottom: 18px;
+  }
+
+  /* ── SECTION CASTING ─────────────────────────── */
+  .cast-label {
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 9px;
+  }
+  /* Conteneur des chips d'acteurs */
+  #modal-cast {
+    display: flex;
+    gap: 7px;
+    flex-wrap: wrap;           /* Les chips passent à la ligne si besoin */
+  }
+  /* Une chip = un acteur */
+  .chip {
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 20px;       /* Pilule arrondie */
+    background: rgba(255, 0, 0, 0.05);
+    
+    color: rgba(255,255,255,0.65);
+  }

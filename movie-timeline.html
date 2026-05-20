@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CinéTimeline</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="Styletimeline.css">
+   <link rel="stylesheet" href="lavideo.css">
+   
+</head>
+<body>
+
+  <!-- la video-->
+   <div id="intro">
+
+    <!-- La vidéo — sans autoplay, elle attend le clic -->
+    <video id="ma-video" muted playsinline>
+      <source src="lavideo.mp4" type="video/mp4">
+    </video>
+
+    <!-- Le clap ouvert au centre -->
+    <img 
+      id="btn-play"
+      src="Le_clap_des_film/vector-clap-ouvert.png"
+      onclick="claquer( )"
+      alt="Cliquer pour lancer l'introduction">
+<!-- Bouton passer  ← AJOUTE CES LIGNES -->
+       <button id="btn-passer" onclick="passerIntro()">Passer ⏭</button>
+ </div>
+  <!-- Bouton passer  ← AJOUTE CES LIGNES -->
+   
+    
+<!--le site -->
+<div id="glow"></div>
+<div id="flash"></div>
+
+<div id="year-block">
+ <div id="year-num">—</div>
+</div>
+
+<div id="site-title">
+  <div class="name">CinéTimeline</div>    <!-- ✏️ Nom du site -->
+  <div class="sub">Films marquants</div>  <!-- ✏️ Sous-titre -->
+</div>
+
+<div id="cards"></div>
+</div>
+
+<div id="hint">
+  <svg width="12" height="14" viewBox="0 0 12 14" fill="none">
+    <rect x="3" y="1" width="6" h
+    eight="8" rx="3" 
+    stroke="currentColor" 
+    stroke-width="1.1"/>
+    <line x1="6" 
+    y1="3.5" 
+    x2="6" 
+    y2="5.5" 
+    stroke="currentColor" 
+    stroke-width="1.1" 
+    stroke-linecap="round"/>
+   
+    <path d="M3 11.5l3 1.5 3-1.5" 
+    stroke="currentColor" stroke-width="1.1" 
+    stroke-linecap="round" 
+    stroke-linejoin="round"/>
+  </svg>
+  Scroll / Swipe
+</div>
+
+<div id="dots"></div>
+
+<div id="modal-overlay">
+  <div id="modal">
+    <div id="modal-accent-bar"></div>
+    <button id="modal-close" aria-label="Fermer">✕</button>
+    <div id="modal-banner"><img id="modal-poster" src="" alt="" /></div>
+    <div id="modal-body">
+      <div id="modal-genre"></div>
+      <div id="modal-title"></div>
+      <div id="modal-meta">
+        <span id="modal-annee"></span>
+        <span class="sep"></span>
+        <span id="modal-duree"></span>
+        <span class="sep"></span>
+        <span>★ <span id="modal-note-val"></span><span style="font-size:11px;opacity:.5">/10</span></span>
+      </div>
+      <div id="modal-stats">
+        <div class="stat"><div class="stat-label">Réalisateur</div><div class="stat-val" id="modal-real"></div></div>
+        <div class="stat"><div class="stat-label">Pays</div><div class="stat-val" id="modal-pays"></div></div>
+        <div class="stat"><div class="stat-label">Box-office</div><div class="stat-val" id="modal-bo"></div></div>
+      </div>
+      <div id="modal-synopsis"></div>
+      <div class="cast-label">Casting</div>
+      <div id="modal-cast"></div>
+    </div>
+  </div>
+</div>
+<script src="movies.js"></script> 
+<script>
+/*page de la video d'introduction*/
+  const video  = document.getElementById('ma-video');
+    const btn    = document.getElementById('btn-play');
+    const intro  = document.getElementById('intro');
+    let aClaque  = false;
+
+    // Vérifie si l'intro a déjà été vue
+    if (sessionStorage.getItem('introVue')) {
+      intro.remove(); // cache direct l'intro
+    }
+
+    function claquer() {
+      if (aClaque) return; // empêche de cliquer deux fois
+      aClaque = true;
+
+      // 1 — joue l'animation de claquement
+      btn.classList.add('animation');
+
+      // 2 — change l'image pour le clap fermé
+      setTimeout(() => {
+        btn.src= 'Le_clap_des_film/vector-clap-femer-v2.png';
+      }, 200);
+
+      // 3 — cache le clap et démarre la vidéo
+      setTimeout(() => {
+        btn.style.display = 'none';
+        video.play();
+      }, 800);
+
+      // 4 — quand la vidéo finit, affiche le site
+      video.addEventListener('ended', cacherIntro);
+    }
+
+    function cacherIntro() {
+      intro.style.opacity = '0';
+      setTimeout(() => intro.remove(), 1000);
+      sessionStorage.setItem('introVue', 'oui'); // retient que l'intro a joué
+    }
+    function passerIntro() {
+  cacherIntro();
+}
+
+/* =================================================================
+   ✏️  CONFIGURATION
+   ================================================================= */
+
+const CONFIG = {
+  anneDepart: 2000,   // ← L'année affichée au chargement
+};
+
+/* =================================================================
+   🎬  VOS FILMS — ajoutez vos données ici
+   -----------------------------------------------------------------
+   Copiez ce bloc pour chaque année :
+
+   ANNEE: [
+     {
+       titre:       "Titre du film",
+       note:        8.5,              ← note sur 10
+       couleur:     "#ff5c35",        ← couleur d'accent (#hex)
+       genre:       "Action / Drame",
+       realisateur: "Prénom Nom",
+       duree:       "2h 00min",
+       pays:        "France",
+       boxoffice:   "$50M",
+       synopsis:    "Résumé du film en quelques phrases.",
+       casting:     ["Acteur 1", "Acteur 2", "Acteur 3"],
+       poster_url:  "https://image.tmdb.org/t/p/w780/IDENTIFIANT.jpg",
+     },
+     { ... film 2 ... },
+     { ... film 3 ... },
+     { ... film 4 ... },
+   ],
+
+   ⚠️  Chaque année doit avoir exactement 4 films.
+   💡  Pour les affiches : cherchez le film sur https://www.themoviedb.org
+       → cliquez sur l'affiche → copiez l'URL en remplaçant la taille par w780
+   ================================================================= */
+
+/* =================================================================
+   ⚙️  LOGIQUE — ne pas modifier
+   ================================================================= */
+
+const YEARS = Object.keys(FILMS).map(Number).sort((a,b)=>a-b);
+let idx     = Math.max(0, YEARS.indexOf(CONFIG.anneDepart));
+let busy    = false;
+
+const cardsEl  = document.getElementById('cards');
+const yearEl   = document.getElementById('year-num');
+const progFill = null;
+const progLbl  = null;
+const flashEl  = document.getElementById('flash');
+const glowEl   = document.getElementById('glow');
+const dotsEl   = document.getElementById('dots');
+const modalOv  = document.getElementById('modal-overlay');
+
+for (let i = 0; i < 4; i++) {
+  const btn = document.createElement('button');
+  btn.className = 'card';
+  btn.type = 'button';
+  btn.innerHTML =
+    `<div class="card-inner">
+       <span class="badge">#${i+1}</span>
+       <img class="card-img" src="" alt="" />
+       <div class="card-info">
+         <div class="card-title"></div>
+         <div class="card-rating"><div class="stars"></div><span class="rnum"></span></div>
+       </div>
+     </div>
+     <div class="card-hover-label">Voir les infos</div>`;
+  btn.addEventListener('click', () => openModal(i));
+  cardsEl.appendChild(btn);
+}
+
+YEARS.forEach((y, i) => {
+  const d = document.createElement('div');
+  d.className = 'dot' + (i === idx ? ' active' : '');
+  d.title = y;
+  d.onclick = () => go(i);
+  dotsEl.appendChild(d);
+});
+
+function starsHTML(note) {
+  const n = Math.round((note / 10) * 5);
+  return Array.from({length:5}, (_, i) => `<div class="star ${i<n?'on':'off'}"></div>`).join('');
+}
+
+function render(i) {
+  const year  = YEARS[i];
+  const films = FILMS[year];
+  const cards = cardsEl.querySelectorAll('.card');
+
+  glowEl.style.background =
+    `radial-gradient(ellipse 55% 55% at 25% 55%, ${films[0].couleur}1e 0%, transparent 65%),
+     radial-gradient(ellipse 40% 40% at 75% 45%, ${films[2].couleur}14 0%, transparent 60%)`;
+
+  cards.forEach((card, j) => {
+    const f = films[j];
+    card.classList.remove('visible');
+    card.setAttribute('aria-label', `Voir les infos : ${f.titre}`);
+    const img = card.querySelector('.card-img');
+    img.src   = f.poster_url;
+    img.alt   = f.titre;
+    img.onerror = () => {
+      img.style.cssText = `background:linear-gradient(160deg,${f.couleur}44,#0a0a14);`;
+      img.src = '';
+    };
+    card.querySelector('.card-title').textContent = f.titre;
+    card.querySelector('.stars').innerHTML         = starsHTML(f.note);
+    card.querySelector('.rnum').textContent         = f.note;
+    setTimeout(() => card.classList.add('visible'), 60 + j * 75);
+  });
+
+  yearEl.classList.add('out');
+  setTimeout(() => { yearEl.textContent = year; yearEl.classList.remove('out'); }, 220);
+  if (progFill) progFill.style.width = (i / (YEARS.length - 1) * 100) + '%';
+  if (progLbl) progLbl.textContent  = `${i+1} / ${YEARS.length}`;
+  document.querySelectorAll('.dot').forEach((d, k) => d.classList.toggle('active', k === i));
+}
+
+function go(newIdx) {
+  if (busy || newIdx === idx || newIdx < 0 || newIdx >= YEARS.length) return;
+  busy = true;
+  flashEl.classList.add('on');
+  setTimeout(() => {
+    idx = newIdx;
+    render(idx);
+    flashEl.classList.remove('on');
+    setTimeout(() => { busy = false; }, 350);
+  }, 200);
+}
+
+function openModal(filmIdx) {
+  const f = FILMS[YEARS[idx]][filmIdx];
+
+  document.getElementById('modal-accent-bar').style.background =
+    `linear-gradient(90deg, ${f.couleur} 0%, transparent 100%)`;
+
+  const poster = document.getElementById('modal-poster');
+  poster.src = f.poster_url;
+  poster.alt = f.titre;
+  poster.onerror = () => {
+    poster.style.cssText = `background:linear-gradient(160deg,${f.couleur}44,#0a0a14);`;
+    poster.src = '';
+  };
+
+  const tag = document.getElementById('modal-genre');
+  tag.textContent      = f.genre;
+  tag.style.background = f.couleur + '22';
+  tag.style.color      = f.couleur;
+
+  document.getElementById('modal-title').textContent    = f.titre;
+  document.getElementById('modal-annee').textContent    = YEARS[idx];
+  document.getElementById('modal-duree').textContent    = f.duree;
+  document.getElementById('modal-note-val').textContent = f.note;
+  document.getElementById('modal-real').textContent     = f.realisateur;
+  document.getElementById('modal-pays').textContent     = f.pays;
+  document.getElementById('modal-bo').textContent       = f.boxoffice;
+  document.getElementById('modal-synopsis').textContent = f.synopsis;
+  document.getElementById('modal-cast').innerHTML       =
+    f.casting.map(a => `<span class="chip">${a}</span>`).join('');
+
+  document.getElementById('modal').scrollTop = 0;
+  modalOv.classList.add('open');
+  document.addEventListener('keydown', onEsc);
+}
+
+function closeModal() {
+  modalOv.classList.remove('open');
+  document.removeEventListener('keydown', onEsc);
+}
+function onEsc(e) { if (e.key === 'Escape') closeModal(); }
+
+document.getElementById('modal-close').addEventListener('click', closeModal);
+modalOv.addEventListener('click', e => { if (e.target === modalOv) closeModal(); });
+
+let acc = 0;
+window.addEventListener('wheel', e => {
+  if (modalOv.classList.contains('open')) return;
+  e.preventDefault();
+  acc += e.deltaY;
+  if (Math.abs(acc) > 55) { go(idx + (acc > 0 ? 1 : -1)); acc = 0; }
+}, { passive: false });
+
+let ty0 = null;
+window.addEventListener('touchstart', e => { ty0 = e.touches[0].clientY; });
+window.addEventListener('touchend', e => {
+  if (modalOv.classList.contains('open') || !ty0) return;
+  const dy = ty0 - e.changedTouches[0].clientY;
+  if (Math.abs(dy) > 40) go(idx + (dy > 0 ? 1 : -1));
+  ty0 = null;
+});
+
+window.addEventListener('keydown', e => {
+  if (modalOv.classList.contains('open')) return;
+  if (e.key==='ArrowDown'||e.key==='ArrowRight') go(idx+1);
+  if (e.key==='ArrowUp'  ||e.key==='ArrowLeft')  go(idx-1);
+});
+
+render(idx);
+
+
+</script>
+</body>
+</html>

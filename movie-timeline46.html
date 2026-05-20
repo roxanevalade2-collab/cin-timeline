@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CinéTimeline</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="Styletimeline.css">
+  <link rel="stylesheet" href="lavideo.css">
+</head>
+<body>
+
+  <!-- la video-->
+  <div id="intro">
+    <video id="ma-video" muted playsinline>
+      <source src="lavideo.mp4" type="video/mp4">
+    </video>
+    <img 
+      id="btn-play"
+      src="Le_clap_des_film/vector-clap-ouvert.png"
+      onclick="claquer()"
+      alt="Cliquer pour lancer l'introduction">
+    <button id="btn-passer" onclick="passerIntro()">Passer ⏭</button>
+  </div>
+
+  <!--le site -->
+  <div id="glow"></div>
+  <div id="flash"></div>
+
+  <div id="year-block">
+    <div id="year-num">—</div>
+  </div>
+
+  <div id="site-title">
+    <div class="name">CinéTimeline</div>
+    <div class="sub">Films marquants</div>
+  </div>
+
+  <div id="cards"></div>
+
+  <div id="hint">
+    <svg width="12" height="14" viewBox="0 0 12 14" fill="none">
+      <rect x="3" y="1" width="6" height="8" rx="3" stroke="currentColor" stroke-width="1.1"/>
+      <line x1="6" y1="3.5" x2="6" y2="5.5" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+      <path d="M3 11.5l3 1.5 3-1.5" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    Scroll / Swipe
+  </div>
+
+  <div id="dots"></div>
+
+  <div id="modal-overlay">
+    <div id="modal">
+      <div id="modal-accent-bar"></div>
+      <button id="modal-close" aria-label="Fermer">✕</button>
+      <div id="modal-banner"><img id="modal-poster" src="" alt="" /></div>
+      <div id="modal-body">
+        <div id="modal-genre"></div>
+        <div id="modal-title"></div>
+        <div id="modal-meta">
+          <span id="modal-annee"></span>
+          <span class="sep"></span>
+          <span id="modal-duree"></span>
+          <span class="sep"></span>
+          <span>★ <span id="modal-note-val"></span><span style="font-size:11px;opacity:.5">/10</span></span>
+        </div>
+        <div id="modal-stats">
+          <div class="stat"><div class="stat-label">Réalisateur</div><div class="stat-val" id="modal-real"></div></div>
+          <div class="stat"><div class="stat-label">Pays</div><div class="stat-val" id="modal-pays"></div></div>
+          <div class="stat"><div class="stat-label">Votes</div><div class="stat-val" id="modal-bo"></div></div>
+        </div>
+        <div id="modal-synopsis"></div>
+        <div class="cast-label">Casting</div>
+        <div id="modal-cast"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ================================================================
+   PARTIE 1 — VIDÉO D'INTRODUCTION (aucun changement ici)
+   ================================================================ */
+
+  const video  = document.getElementById('ma-video');
+  const btn    = document.getElementById('btn-play');
+  const intro  = document.getElementById('intro');
+  let aClaque  = false;
+
+  if (sessionStorage.getItem('introVue')) {
+    intro.remove();
+  }
+
+  function claquer() {
+    if (aClaque) return;
+    aClaque = true;
+    btn.classList.add('animation');
+    setTimeout(() => { btn.src = 'Le_clap_des_film/vector-clap-femer-v2.png'; }, 200);
+    setTimeout(() => { btn.style.display = 'none'; video.play(); }, 800);
+    video.addEventListener('ended', cacherIntro);
+  }
+
+  function cacherIntro() {
+    intro.style.opacity = '0';
+    setTimeout(() => intro.remove(), 1000);
+    sessionStorage.setItem('introVue', 'oui');
+  }
+
+  function passerIntro() { cacherIntro(); }
+
+
+/* ================================================================
+   PARTIE 2 — LECTURE DU CSV ET CONSTRUCTION DE FILMS
+   ----------------------------------------------------------------
+   C'est ici que se fait le LIEN entre ton CSV et le site.
+   Le code lit "movies_sorted.csv", le transforme en objet FILMS,
+   puis lance le site exactement comme avant.
+   ================================================================ */
+
+const CONFIG = {
+  anneDepart: 1990,   /* ← L'année affichée au chargement */
+};
+
+/* Couleurs attribuées aux 4 films de chaque décennie */
+const COULEURS_CARTE = ['#ff5c35', '#00cfff', '#c44bdb', '#e8c030'];
+
+/* -----------------------------------------------------------
+   ÉTAPE A : fetch() charge le fichier CSV comme du texte brut
+             ⚠️ Nécessite Live Server dans VS Code (pas double-clic)
+   ----------------------------------------------------------- */
+fetch('movies_sorted.csv')
+
+  /* ÉTAPE B : on convertit la réponse HTTP en texte lisible */
+  .then(response => {
+    if (!response.ok) throw new Error('Fichier CSV introuvable');
+    return response.text();
+  })
+
+  /* ÉTAPE C : on reçoit le texte complet du CSV et on le traite */
+  .then(texteCSV => {
+
+    /* ÉTAPE C1 : couper le texte ligne par ligne
+       Avant : "id,title,...\n775,A Trip...\n5698,..."
+       Après : [ "id,title,...", "775,A Trip...", "5698,..." ] */
+    const lignes = texteCSV.trim().split('\n');
+
+    /* ÉTAPE C2 : la 1ère ligne contient les noms des colonnes
+       Résultat : { id:0, title:1, overview:2, release_date:3, popularity:4, vote_average:5, vote_count:6 } */
+    const enTetes = lignes[0].split(',');
+    const COL = {};
+    enTetes.forEach((nom, i) => { COL[nom.trim()] = i; });
+    /* Maintenant COL.title = 1, COL.vote_average = 5, etc. */
+
+    /* ÉTAPE C3 : parser chaque ligne film (on saute la ligne 0 = en-têtes)
+       On gère les virgules DANS les synopsis (ex: "Un film, beau, fort") */
+    const tousLesFilms = [];
+
+    for (let i = 1; i < lignes.length; i++) {
+      const ligne = lignes[i];
+      if (!ligne.trim()) continue;
+
+      /* Le CSV a des champs entre guillemets qui peuvent contenir des virgules.
+         On découpe intelligemment en respectant les guillemets. */
+      const cols = decoupeCSV(ligne);
+
+      const dateStr     = cols[COL['release_date']] || '';
+      const annee       = parseInt(dateStr.slice(0, 4));  /* ex: 1921 — sert au groupement par décennie */
+      const dateSortie  = dateStr.slice(0, 10) || '—';   /* ex: "1921-02-06" — affichée dans le modal  */
+      const votes       = parseInt(cols[COL['vote_count']] || '0');
+      const note        = parseFloat(cols[COL['vote_average']] || '0');
+
+      /* On garde seulement les films avec une date valide et assez de votes */
+      if (isNaN(annee) || votes < 200 || note === 0) continue;
+
+      tousLesFilms.push({
+        /* ↓ Chaque propriété vient d'une colonne précise du CSV ↓ */
+        titre:       cols[COL['title']]    || '—',   /* colonne "title"                          */
+        synopsis:    cols[COL['overview']] || '—',   /* colonne "overview"                       */
+        note:        Math.round(note * 10) / 10,     /* colonne "vote_average"                   */
+        annee:       annee,                          /* année seule → sert à grouper par décennie */
+        dateSortie:  dateSortie,                     /* date complète → affichée dans le modal    */
+        votes:       votes,                          /* colonne "vote_count"                     */
+        tmdbId:      cols[COL['id']]       || '',    /* colonne "id"                             */
+        /* Champs absents du CSV → valeurs neutres */
+        genre:       '—',
+        realisateur: '—',
+        duree:       '—',
+        pays:        '—',
+        casting:     [],
+      });
+    }
+
+    /* ÉTAPE C4 : grouper les films par DÉCENNIE et garder les 4 mieux notés
+       Résultat : { 1920: [...4 films], 1930: [...4 films], ... } */
+    const parDecennie = {};
+
+    tousLesFilms.forEach(film => {
+      const decennie = Math.floor(film.annee / 10) * 10;  /* ex: 1987 → 1980 */
+      if (!parDecennie[decennie]) parDecennie[decennie] = [];
+      parDecennie[decennie].push(film);
+    });
+
+    /* ÉTAPE C5 : construire l'objet FILMS final attendu par le site */
+    const FILMS = {};
+
+    Object.keys(parDecennie)
+      .map(Number)
+      .sort((a, b) => a - b)
+      .forEach(decennie => {
+        const filmsDecennie = parDecennie[decennie];
+
+        /* On garde seulement si on a au moins 4 films dans la décennie */
+        if (filmsDecennie.length < 4) return;
+
+        /* Les 4 films les mieux notés de la décennie */
+        const top4 = filmsDecennie
+          .sort((a, b) => b.note - a.note)
+          .slice(0, 4);
+
+        /* On ajoute la couleur et l'URL de l'affiche à chaque film */
+        FILMS[decennie] = top4.map((film, j) => ({
+          ...film,
+          couleur:    COULEURS_CARTE[j],
+          /* L'URL de l'affiche utilise l'ID TMDB du film */
+          poster_url: film.tmdbId
+            ? `https://image.tmdb.org/t/p/w780/${film.tmdbId}.jpg`
+            : '',
+          /* On formate le nombre de votes pour l'affichage */
+          boxoffice: film.votes.toLocaleString('fr-FR') + ' votes',
+        }));
+      });
+
+    /* ✅ À ce stade, FILMS est prêt — identique à ce que tu écrivais à la main
+       mais rempli automatiquement depuis le CSV */
+    console.log('✅ CSV chargé —', Object.keys(FILMS).length, 'décennies, ex:', FILMS[Object.keys(FILMS)[0]]);
+
+    /* ÉTAPE D : lancer le site avec les données du CSV */
+    lancerSite(FILMS);
+  })
+
+  /* ÉTAPE E : si le CSV est introuvable ou mal formé, message d'erreur */
+  .catch(erreur => {
+    console.error('❌ Erreur CSV :', erreur);
+    document.body.innerHTML +=
+      `<div style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+        color:#ff5c35;font-family:sans-serif;text-align:center;z-index:999">
+        <p style="font-size:1.4rem">⚠️ CSV introuvable</p>
+        <p style="font-size:.9rem;opacity:.7;margin-top:.5rem">
+          Ouvre ce fichier avec <strong>Live Server</strong> dans VS Code,<br>
+          pas en double-cliquant dessus.
+        </p>
+      </div>`;
+  });
+
+
+/* ================================================================
+   FONCTION UTILITAIRE — découpe une ligne CSV en respectant
+   les guillemets (pour les synopsis avec des virgules dedans)
+   ================================================================ */
+function decoupeCSV(ligne) {
+  const cols = [];
+  let courant = '';
+  let dansGuillemets = false;
+
+  for (let i = 0; i < ligne.length; i++) {
+    const c = ligne[i];
+    if (c === '"') {
+      dansGuillemets = !dansGuillemets; /* entre/sort des guillemets */
+    } else if (c === ',' && !dansGuillemets) {
+      cols.push(courant.trim()); /* fin d'une cellule */
+      courant = '';
+    } else {
+      courant += c; /* accumule les caractères */
+    }
+  }
+  cols.push(courant.trim()); /* dernière cellule */
+  return cols;
+}
+
+
+/* ================================================================
+   PARTIE 3 — LOGIQUE DU SITE (identique à l'original)
+   Reçoit l'objet FILMS construit depuis le CSV
+   ================================================================ */
+
+function lancerSite(FILMS) {
+
+  const YEARS = Object.keys(FILMS).map(Number).sort((a,b)=>a-b);
+  let idx     = Math.max(0, YEARS.indexOf(CONFIG.anneDepart));
+  let busy    = false;
+
+  const cardsEl  = document.getElementById('cards');
+  const yearEl   = document.getElementById('year-num');
+  const flashEl  = document.getElementById('flash');
+  const glowEl   = document.getElementById('glow');
+  const dotsEl   = document.getElementById('dots');
+  const modalOv  = document.getElementById('modal-overlay');
+
+  /* Crée les 4 cartes dans le DOM */
+  for (let i = 0; i < 4; i++) {
+    const btn = document.createElement('button');
+    btn.className = 'card';
+    btn.type = 'button';
+    btn.innerHTML =
+      `<div class="card-inner">
+         <span class="badge">#${i+1}</span>
+         <img class="card-img" src="" alt="" />
+         <div class="card-info">
+           <div class="card-title"></div>
+           <div class="card-rating"><div class="stars"></div><span class="rnum"></span></div>
+         </div>
+       </div>
+       <div class="card-hover-label">Voir les infos</div>`;
+    btn.addEventListener('click', () => openModal(i));
+    cardsEl.appendChild(btn);
+  }
+
+  /* Crée les points de navigation */
+  YEARS.forEach((y, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === idx ? ' active' : '');
+    d.title = y + 's';
+    d.onclick = () => go(i);
+    dotsEl.appendChild(d);
+  });
+
+  function starsHTML(note) {
+    const n = Math.round((note / 10) * 5);
+    return Array.from({length:5}, (_, i) =>
+      `<div class="star ${i<n?'on':'off'}"></div>`).join('');
+  }
+
+  function render(i) {
+    const year  = YEARS[i];
+    const films = FILMS[year];
+    const cards = cardsEl.querySelectorAll('.card');
+
+    glowEl.style.background =
+      `radial-gradient(ellipse 55% 55% at 25% 55%, ${films[0].couleur}1e 0%, transparent 65%),
+       radial-gradient(ellipse 40% 40% at 75% 45%, ${films[2].couleur}14 0%, transparent 60%)`;
+
+    cards.forEach((card, j) => {
+      const f = films[j];
+      card.classList.remove('visible');
+      card.setAttribute('aria-label', `Voir les infos : ${f.titre}`);
+      const img = card.querySelector('.card-img');
+      img.src   = f.poster_url;
+      img.alt   = f.titre;
+      img.onerror = () => {
+        img.style.cssText = `background:linear-gradient(160deg,${f.couleur}44,#0a0a14);`;
+        img.src = '';
+      };
+      card.querySelector('.card-title').textContent = f.titre;
+      card.querySelector('.stars').innerHTML         = starsHTML(f.note);
+      card.querySelector('.rnum').textContent         = f.note;
+      setTimeout(() => card.classList.add('visible'), 60 + j * 75);
+    });
+
+    yearEl.classList.add('out');
+    setTimeout(() => { yearEl.textContent = year; yearEl.classList.remove('out'); }, 220);
+    document.querySelectorAll('.dot').forEach((d, k) => d.classList.toggle('active', k === i));
+  }
+
+  function go(newIdx) {
+    if (busy || newIdx === idx || newIdx < 0 || newIdx >= YEARS.length) return;
+    busy = true;
+    flashEl.classList.add('on');
+    setTimeout(() => {
+      idx = newIdx;
+      render(idx);
+      flashEl.classList.remove('on');
+      setTimeout(() => { busy = false; }, 350);
+    }, 200);
+  }
+
+  function openModal(filmIdx) {
+    const f = FILMS[YEARS[idx]][filmIdx];
+
+    document.getElementById('modal-accent-bar').style.background =
+      `linear-gradient(90deg, ${f.couleur} 0%, transparent 100%)`;
+
+    const poster = document.getElementById('modal-poster');
+    poster.src = f.poster_url;
+    poster.alt = f.titre;
+    poster.onerror = () => {
+      poster.style.cssText = `background:linear-gradient(160deg,${f.couleur}44,#0a0a14);`;
+      poster.src = '';
+    };
+
+    const tag = document.getElementById('modal-genre');
+    tag.textContent      = f.genre;
+    tag.style.background = f.couleur + '22';
+    tag.style.color      = f.couleur;
+
+    document.getElementById('modal-title').textContent    = f.titre;
+    document.getElementById('modal-annee').textContent    = f.dateSortie; /* date réelle ex: "1921-02-06" */
+    document.getElementById('modal-duree').textContent    = f.duree;
+    document.getElementById('modal-note-val').textContent = f.note;
+    document.getElementById('modal-real').textContent     = f.realisateur;
+    document.getElementById('modal-pays').textContent     = f.pays;
+    document.getElementById('modal-bo').textContent       = f.boxoffice;
+    document.getElementById('modal-synopsis').textContent = f.synopsis;
+    document.getElementById('modal-cast').innerHTML       =
+      f.casting.length
+        ? f.casting.map(a => `<span class="chip">${a}</span>`).join('')
+        : '<span style="opacity:.4;font-size:12px">Non disponible dans le CSV</span>';
+
+    document.getElementById('modal').scrollTop = 0;
+    modalOv.classList.add('open');
+    document.addEventListener('keydown', onEsc);
+  }
+
+  function closeModal() {
+    modalOv.classList.remove('open');
+    document.removeEventListener('keydown', onEsc);
+  }
+  function onEsc(e) { if (e.key === 'Escape') closeModal(); }
+
+  document.getElementById('modal-close').addEventListener('click', closeModal);
+  modalOv.addEventListener('click', e => { if (e.target === modalOv) closeModal(); });
+
+  let acc = 0;
+  window.addEventListener('wheel', e => {
+    if (modalOv.classList.contains('open')) return;
+    e.preventDefault();
+    acc += e.deltaY;
+    if (Math.abs(acc) > 55) { go(idx + (acc > 0 ? 1 : -1)); acc = 0; }
+  }, { passive: false });
+
+  let ty0 = null;
+  window.addEventListener('touchstart', e => { ty0 = e.touches[0].clientY; });
+  window.addEventListener('touchend', e => {
+    if (modalOv.classList.contains('open') || !ty0) return;
+    const dy = ty0 - e.changedTouches[0].clientY;
+    if (Math.abs(dy) > 40) go(idx + (dy > 0 ? 1 : -1));
+    ty0 = null;
+  });
+
+  window.addEventListener('keydown', e => {
+    if (modalOv.classList.contains('open')) return;
+    if (e.key==='ArrowDown'||e.key==='ArrowRight') go(idx+1);
+    if (e.key==='ArrowUp'  ||e.key==='ArrowLeft')  go(idx-1);
+  });
+
+  render(idx);
+
+} /* fin lancerSite() */
+
+</script>
+</body>
+</html>
